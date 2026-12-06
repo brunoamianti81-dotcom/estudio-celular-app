@@ -99,3 +99,4 @@ textarea { min-height: 84px; resize: vertical; }
 .aba.on { background: var(--azul); color: #0e161e; font-weight: 600; }
 .mini { background: none; border: 0; color: var(--azul); font-size: 13px; text-transform: none; letter-spacing: 0; padding: 8px 0; }
 [data-acao="ck"] { cursor: pointer; }
+.ideia-txt { white-space: pre-wrap; }

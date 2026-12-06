@@ -87,7 +87,7 @@ function visao(snap, enviados, fila) {
     else if (b.tipo === 'trabalho' && !tem(jobs, id)) jobs.push({ id, nome: b.nome, etapa: b.etapa, reuniao: b.reuniao, reuniaoHora: b.reuniaoHora, ensaio: b.ensaio,
       ensaioHora: b.ensaioHora, entrega: b.entrega, entregaHora: b.entregaHora, descricao: b.descricao, valor: b.valor || 0, recebido: b.sinal || 0, local });
     else if (b.tipo === 'post' && !tem(posts, id)) posts.push({ id, data: b.data, tipo: b.formato, titulo: b.titulo, status: 'editando', local });
-    else if (b.tipo === 'ideia' && !tem(ideias, id)) ideias.push({ id, texto: b.texto, local });
+    else if (b.tipo === 'ideia' && !tem(ideias, id)) ideias.push({ id, texto: b.texto, criado: String(b.criado || '').slice(0, 10), local });
     else if (b.tipo === 'feita') { const it = pend.find((x) => x.id === b.alvo); if (it) { it.feito = b.feito ? Date.now() : null; it.local = local; } }
   }
   return { jobs, pend, posts, ideias };
@@ -213,7 +213,7 @@ if (typeof document !== 'undefined') (function () {
     if (fila.length) partes.push(`<span class="ambar">${fila.length} para enviar</span>`);
     if (rede.erro) partes.push(`<span class="verm">${esc(rede.erro)}</span>`);
     if (snap && snap.avisos) snap.avisos.forEach((x) => partes.push(`<span class="verm">${esc(x)}</span>`));
-    return `<div class="topo"><div class="topo-linha"><h1>${vista === 'checklist' ? 'Checklist' : 'Agenda'}</h1><span><button class="icone${vista === 'checklist' ? ' ativo' : ''}" data-acao="vista" aria-label="${vista === 'checklist' ? 'Voltar à agenda' : 'Checklist'}">${vista === 'checklist' ? '📅' : '☑'}</button><button class="icone" data-acao="atualizar" aria-label="Atualizar">↻</button><button class="icone" data-acao="config" aria-label="Configuração">⚙</button></span></div><div class="estado">${partes.join('')}</div></div>`;
+    return `<div class="topo"><div class="topo-linha"><h1>${{ checklist: 'Checklist', ideias: 'Ideias' }[vista] || 'Agenda'}</h1><span>${vista !== 'agenda' ? '<button class="icone" data-acao="vista" data-v="agenda" aria-label="Voltar à agenda">📅</button>' : ''}${vista !== 'ideias' ? '<button class="icone" data-acao="vista" data-v="ideias" aria-label="Ideias">💡</button>' : ''}${vista !== 'checklist' ? '<button class="icone" data-acao="vista" data-v="checklist" aria-label="Checklist">☑</button>' : ''}<button class="icone" data-acao="atualizar" aria-label="Atualizar">↻</button><button class="icone" data-acao="config" aria-label="Configuração">⚙</button></span></div><div class="estado">${partes.join('')}</div></div>`;
   }
   function calendario(ev) {
     const h = hoje0(); let dias = '';
@@ -268,7 +268,7 @@ if (typeof document !== 'undefined') (function () {
     const prox = v.posts.filter((p) => p.status !== 'postado').sort((a, b) => a.data.localeCompare(b.data));
     return `<details class="sec"><summary><h2><span>Instagram · ${prox.length}</span></h2></summary><div class="cartao">${prox.map((p) =>
       `<div class="item"><div class="corpo"><div class="nome">${esc(p.titulo)}${tagLocal(p)}</div><div class="linha2">${esc(p.tipo)} · ${esc(quando(p.data).txt)} · ${esc(p.status)}</div></div></div>`).join('') || '<div class="vazio">Nada agendado.</div>'}
-      ${v.ideias.length ? `<div class="grupo"><h4>Banco de ideias · ${v.ideias.length}</h4>${v.ideias.slice().reverse().map((i) => `<div class="item"><div class="corpo"><div class="nome">${esc(i.texto)}${tagLocal(i)}</div></div></div>`).join('')}</div>` : ''}</div></details>`;
+</div></details>`;
   }
 
   function checklist() {
@@ -285,6 +285,15 @@ if (typeof document !== 'undefined') (function () {
       <div class="dica">As marcas ficam só neste celular. As listas vêm do Mac (mude no widget).</div>`;
   }
 
+  function ideiasTela(v) {
+    const l = v.ideias.slice().reverse();
+    const quando = (c) => { if (!c) return ''; const [y, m, d] = String(c).split('-'); return `${Number(d)}/${Number(m)}${Number(y) !== new Date().getFullYear() ? '/' + y.slice(2) : ''}`; };
+    return `<section><h2><span>${l.length} ${l.length === 1 ? 'ideia' : 'ideias'}</span></h2><div class="cartao">${l.length ? l.map((i) =>
+      `<div class="item"><div class="corpo"><div class="nome ideia-txt">${esc(i.texto)}${tagLocal(i)}</div>${i.criado ? `<div class="linha2">${esc(quando(i.criado))}</div>` : ''}</div></div>`).join('')
+      : '<div class="vazio">Nenhuma ideia ainda. Toque em + para anotar.</div>'}</div></section>
+      <div class="dica">Editar e apagar ficam no widget do Mac (seção Ideias da Agenda).</div>`;
+  }
+
   /* ----- formulários ----- */
   const optsEtapa = ETAPAS.slice(0, 4).map((e) => `<option value="${e}">${ETAPA_TXT[e]}</option>`).join('');
   const dataHora = (id, rotulo, dia) => `<label>${rotulo}</label><div class="duas"><input type="date" id="${id}" value="${dia || ''}"><input type="time" id="${id}H"></div>`;
@@ -294,7 +303,7 @@ if (typeof document !== 'undefined') (function () {
     let corpo = '';
     if (folha.tipo === 'menu') corpo = `<h3>${dia ? 'Adicionar em ' + esc(fmtData(dia)) : 'Adicionar'}</h3><div class="opcoes">
       <button class="opcao" data-acao="form" data-tipo="pendencia">Pendência</button><button class="opcao" data-acao="form" data-tipo="trabalho">Trabalho</button>
-      <button class="opcao" data-acao="form" data-tipo="post">Post</button><button class="opcao" data-acao="form" data-tipo="ideia">Ideia de post</button></div>
+      <button class="opcao" data-acao="form" data-tipo="post">Post</button><button class="opcao" data-acao="form" data-tipo="ideia">Ideia</button></div>
       <div class="botoes"><button class="btn sec" data-acao="fechar">Cancelar</button></div>`;
     else {
       const campos = {
@@ -308,7 +317,7 @@ if (typeof document !== 'undefined') (function () {
           <div class="duas" style="grid-template-columns:1fr 1fr"><div><label>Valor total (R$)</label><input id="f-valor" inputmode="decimal" placeholder="0"></div><div><label>Sinal recebido (R$)</label><input id="f-sinal" inputmode="decimal" placeholder="0"></div></div>`,
         post: `<label>Data</label><input type="date" id="f-data" value="${dia || iso(hoje0())}"><label>Formato</label><select id="f-formato">${FORMATOS.map((f) => `<option>${f}</option>`).join('')}</select>
           <label>Sobre o quê</label><input id="f-titulo" placeholder="Carrossel da canoa havaiana" autocomplete="off">`,
-        ideia: `<label>Ideia de post</label><textarea id="f-texto"></textarea>`,
+        ideia: `<label>Ideia (fotografia, composição, projeto…)</label><textarea id="f-texto" rows="5" placeholder="Toque no microfone do teclado para ditar"></textarea>`,
       }[folha.tipo];
       corpo = `<h3>${{ pendencia: 'Nova pendência', trabalho: 'Novo trabalho', post: 'Novo post', ideia: 'Nova ideia' }[folha.tipo]}</h3>${campos}<div class="erro" id="f-erro"></div>
         <div class="botoes"><button class="btn sec" data-acao="fechar">Cancelar</button><button class="btn" data-acao="salvar">Guardar</button></div>
@@ -340,6 +349,7 @@ if (typeof document !== 'undefined') (function () {
       return [bilhete('post', { data: val('f-data'), formato: val('f-formato'), titulo: val('f-titulo') })];
     }
     if (!val('f-texto')) return 'Escreva a ideia.';
+    if (val('f-texto').length > 3000) return 'Ideia longa demais (máximo 3000 letras).';
     return [bilhete('ideia', { texto: val('f-texto') })];
   }
 
@@ -357,7 +367,8 @@ if (typeof document !== 'undefined') (function () {
     const aberto = document.querySelector('details.sec') && document.querySelector('details.sec').open;
     const scroll = window.scrollY, calScroll = (document.querySelector('.cal') || {}).scrollLeft || 0;
     const v = visao(snap, enviados, fila), ev = eventosPorDia(v);
-    if (vista === 'checklist') { app.innerHTML = `<main>${topo(v)}${checklist()}</main>`; window.scrollTo(0, scroll); return; }
+    if (vista === 'checklist') { app.innerHTML = `<main>${topo(v)}${checklist()}</main>${folhaHtml()}`; window.scrollTo(0, scroll); return; }
+    if (vista === 'ideias') { app.innerHTML = `<main>${topo(v)}${ideiasTela(v)}</main><button class="fab" data-acao="nova-ideia" aria-label="Nova ideia">+</button>${folhaHtml()}`; window.scrollTo(0, scroll); return; }
     app.innerHTML = `<main>${topo(v)}${calendario(ev)}${painelDia(ev)}${trabalhos(v)}${pendencias(v)}${instagram(v)}</main><button class="fab" data-acao="novo" aria-label="Adicionar">+</button>${folhaHtml()}`;
     if (aberto) document.querySelector('details.sec').open = true;
     const c = document.querySelector('.cal'); if (c) c.scrollLeft = calScroll;
@@ -373,7 +384,8 @@ if (typeof document !== 'undefined') (function () {
     if (a === 'fechar-veu') { if (e.target === el) { folha = null; render(); } return; }
     if (a === 'fechar') { folha = null; render(); }
     else if (a === 'atualizar') { sincroniza(); }
-    else if (a === 'vista') { vista = vista === 'checklist' ? 'agenda' : 'checklist'; guarda.gravar('vista', vista); window.scrollTo(0, 0); render(); }
+    else if (a === 'vista') { vista = el.dataset.v || 'agenda'; guarda.gravar('vista', vista); window.scrollTo(0, 0); render(); }
+    else if (a === 'nova-ideia') { folha = { tipo: 'ideia', dia: null }; render(); }
     else if (a === 'ck-aba') { ckAba = el.dataset.aba; guarda.gravar('ckAba', ckAba); render(); }
     else if (a === 'ck') { const l = new Set(ckMarcas[ckAba] || []); l.has(el.dataset.id) ? l.delete(el.dataset.id) : l.add(el.dataset.id); ckMarcas[ckAba] = [...l]; guarda.gravar('ckMarcas', ckMarcas); render(); }
     else if (a === 'ck-zera') { if (confirm('Desmarcar todos os itens desta lista?')) { ckMarcas[ckAba] = []; guarda.gravar('ckMarcas', ckMarcas); render(); } }
