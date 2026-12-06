@@ -124,7 +124,16 @@ function eventosPorDia(v) {
   return m;
 }
 
-if (typeof module !== 'undefined') module.exports = { parseValor, quando, prazoPend, visao, podar, eventosPorDia, bilhete, itemId, proxima, saldo, idadeTxt, esc };
+// Checklist: seções com os itens daquela aba (Viagem = tudo; itens exclusivos só nas abas deles)
+function itensDaAba(ck, aba) {
+  if (!ck) return [];
+  const da = (id) => !ck.exclusivos[id] || ck.exclusivos[id].includes(aba);
+  const lista = aba === ck.tudo ? null : new Set(ck.listas[aba] || []);
+  return ck.secoes.map((s) => ({ nome: s.nome, itens: s.itens.filter(([id]) => da(id) && (aba === ck.tudo ? !ck.exclusivos[id] : lista.has(id) || (ck.exclusivos[id] || []).includes(aba))) }))
+    .filter((s) => s.itens.length);
+}
+
+if (typeof module !== 'undefined') module.exports = { itensDaAba, parseValor, quando, prazoPend, visao, podar, eventosPorDia, bilhete, itemId, proxima, saldo, idadeTxt, esc };
 
 /* ---------- a tela (só no navegador) ---------- */
 if (typeof document !== 'undefined') (function () {
@@ -135,6 +144,7 @@ if (typeof document !== 'undefined') (function () {
   };
   let cfg = guarda.ler('cfg', null), snap = guarda.ler('snap', null), fila = guarda.ler('fila', []), enviados = guarda.ler('enviados', []);
   let sel = null, folha = null, ocupado = false;
+  let vista = guarda.ler('vista', 'agenda'), ckAba = guarda.ler('ckAba', 'mochila'), ckMarcas = guarda.ler('ckMarcas', {});
   const rede = { offline: false, erro: '', ultima: guarda.ler('ultima', 0), buscando: false };
   const $ = (s) => document.querySelector(s);
   const salva = () => { guarda.gravar('fila', fila); guarda.gravar('enviados', enviados); };
@@ -203,7 +213,7 @@ if (typeof document !== 'undefined') (function () {
     if (fila.length) partes.push(`<span class="ambar">${fila.length} para enviar</span>`);
     if (rede.erro) partes.push(`<span class="verm">${esc(rede.erro)}</span>`);
     if (snap && snap.avisos) snap.avisos.forEach((x) => partes.push(`<span class="verm">${esc(x)}</span>`));
-    return `<div class="topo"><div class="topo-linha"><h1>Agenda</h1><span><button class="icone" data-acao="atualizar" aria-label="Atualizar">↻</button><button class="icone" data-acao="config" aria-label="Configuração">⚙</button></span></div><div class="estado">${partes.join('')}</div></div>`;
+    return `<div class="topo"><div class="topo-linha"><h1>${vista === 'checklist' ? 'Checklist' : 'Agenda'}</h1><span><button class="icone${vista === 'checklist' ? ' ativo' : ''}" data-acao="vista" aria-label="${vista === 'checklist' ? 'Voltar à agenda' : 'Checklist'}">${vista === 'checklist' ? '📅' : '☑'}</button><button class="icone" data-acao="atualizar" aria-label="Atualizar">↻</button><button class="icone" data-acao="config" aria-label="Configuração">⚙</button></span></div><div class="estado">${partes.join('')}</div></div>`;
   }
   function calendario(ev) {
     const h = hoje0(); let dias = '';
@@ -259,6 +269,20 @@ if (typeof document !== 'undefined') (function () {
     return `<details class="sec"><summary><h2><span>Instagram · ${prox.length}</span></h2></summary><div class="cartao">${prox.map((p) =>
       `<div class="item"><div class="corpo"><div class="nome">${esc(p.titulo)}${tagLocal(p)}</div><div class="linha2">${esc(p.tipo)} · ${esc(quando(p.data).txt)} · ${esc(p.status)}</div></div></div>`).join('') || '<div class="vazio">Nada agendado.</div>'}
       ${v.ideias.length ? `<div class="grupo"><h4>Banco de ideias · ${v.ideias.length}</h4>${v.ideias.slice().reverse().map((i) => `<div class="item"><div class="corpo"><div class="nome">${esc(i.texto)}${tagLocal(i)}</div></div></div>`).join('')}</div>` : ''}</div></details>`;
+  }
+
+  function checklist() {
+    const ck = snap && snap.checklist;
+    if (!ck) return '<div class="vazio">O checklist ainda não veio do Mac. Ele precisa estar ligado e com internet uma vez.</div>';
+    if (!ck.abas.some(([id]) => id === ckAba)) ckAba = ck.abas[0][0];
+    const secoes = itensDaAba(ck, ckAba), marc = new Set(ckMarcas[ckAba] || []);
+    const total = secoes.reduce((a, x) => a + x.itens.length, 0), feitos = secoes.reduce((a, x) => a + x.itens.filter(([id]) => marc.has(id)).length, 0);
+    const abas = `<div class="abas">${ck.abas.map(([id, nome]) => `<button class="aba${id === ckAba ? ' on' : ''}" data-acao="ck-aba" data-aba="${esc(id)}">${esc(nome)}</button>`).join('')}</div>`;
+    const corpo = secoes.length ? secoes.map((x) => `<div class="grupo"><h4>${esc(x.nome)}</h4>${x.itens.map(([id, nome]) =>
+      `<div class="item${marc.has(id) ? ' feita' : ''}" data-acao="ck" data-id="${esc(id)}"><button class="caixa${marc.has(id) ? ' on' : ''}" aria-label="${marc.has(id) ? 'Desmarcar' : 'Marcar'}">${marc.has(id) ? '✓' : ''}</button><div class="corpo"><div class="nome">${esc(nome)}</div></div></div>`).join('')}</div>`).join('')
+      : '<div class="vazio">Esta lista está vazia. Escolha os itens no widget do Mac (✎ escolher itens).</div>';
+    return `${abas}<section><h2><span class="${total && feitos === total ? 'verde' : ''}">${feitos} de ${total}${total && feitos === total ? ' · tudo conferido ✓' : ''}</span>${feitos ? '<button class="mini" data-acao="ck-zera">desmarcar tudo</button>' : ''}</h2><div class="cartao">${corpo}</div></section>
+      <div class="dica">As marcas ficam só neste celular. As listas vêm do Mac (mude no widget).</div>`;
   }
 
   /* ----- formulários ----- */
@@ -333,6 +357,7 @@ if (typeof document !== 'undefined') (function () {
     const aberto = document.querySelector('details.sec') && document.querySelector('details.sec').open;
     const scroll = window.scrollY, calScroll = (document.querySelector('.cal') || {}).scrollLeft || 0;
     const v = visao(snap, enviados, fila), ev = eventosPorDia(v);
+    if (vista === 'checklist') { app.innerHTML = `<main>${topo(v)}${checklist()}</main>`; window.scrollTo(0, scroll); return; }
     app.innerHTML = `<main>${topo(v)}${calendario(ev)}${painelDia(ev)}${trabalhos(v)}${pendencias(v)}${instagram(v)}</main><button class="fab" data-acao="novo" aria-label="Adicionar">+</button>${folhaHtml()}`;
     if (aberto) document.querySelector('details.sec').open = true;
     const c = document.querySelector('.cal'); if (c) c.scrollLeft = calScroll;
@@ -348,6 +373,10 @@ if (typeof document !== 'undefined') (function () {
     if (a === 'fechar-veu') { if (e.target === el) { folha = null; render(); } return; }
     if (a === 'fechar') { folha = null; render(); }
     else if (a === 'atualizar') { sincroniza(); }
+    else if (a === 'vista') { vista = vista === 'checklist' ? 'agenda' : 'checklist'; guarda.gravar('vista', vista); window.scrollTo(0, 0); render(); }
+    else if (a === 'ck-aba') { ckAba = el.dataset.aba; guarda.gravar('ckAba', ckAba); render(); }
+    else if (a === 'ck') { const l = new Set(ckMarcas[ckAba] || []); l.has(el.dataset.id) ? l.delete(el.dataset.id) : l.add(el.dataset.id); ckMarcas[ckAba] = [...l]; guarda.gravar('ckMarcas', ckMarcas); render(); }
+    else if (a === 'ck-zera') { if (confirm('Desmarcar todos os itens desta lista?')) { ckMarcas[ckAba] = []; guarda.gravar('ckMarcas', ckMarcas); render(); } }
     else if (a === 'config') { mostrandoConfig = true; render(); }
     else if (a === 'config-cancela') { mostrandoConfig = false; render(); }
     else if (a === 'config-salva') {

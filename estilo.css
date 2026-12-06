@@ -91,3 +91,11 @@ textarea { min-height: 84px; resize: vertical; }
 .config { max-width: 480px; margin: 0 auto; padding: 24px 16px; }
 .config h1 { font-size: 22px; } .config ol { padding-left: 20px; color: var(--suave); font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Checklist */
+.icone.ativo { background: var(--linha); }
+.abas { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 12px; scrollbar-width: none; }
+.aba { flex: none; background: var(--cartao); color: var(--suave); border: 0; border-radius: 999px; padding: 10px 14px; font-size: 14px; min-height: 40px; }
+.aba.on { background: var(--azul); color: #0e161e; font-weight: 600; }
+.mini { background: none; border: 0; color: var(--azul); font-size: 13px; text-transform: none; letter-spacing: 0; padding: 8px 0; }
+[data-acao="ck"] { cursor: pointer; }

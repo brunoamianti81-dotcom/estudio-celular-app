@@ -1,6 +1,6 @@
 // Guarda a própria página no celular para abrir sem internet. Os dados NÃO passam por aqui
 // (ficam no armazenamento da página). Subiu versão nova → mude VERSAO.
-const VERSAO = 'agenda-20261201173400';
+const VERSAO = 'agenda-20261206023907';
 const ARQUIVOS = ['./', 'index.html', 'estilo.css', 'app.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
 
 self.addEventListener('install', (e) => {
