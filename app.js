@@ -215,7 +215,7 @@ if (typeof document !== 'undefined') (function () {
     if (fila.length) partes.push(`<span class="ambar">${fila.length} para enviar</span>`);
     if (rede.erro) partes.push(`<span class="verm">${esc(rede.erro)}</span>`);
     if (snap && snap.avisos) snap.avisos.forEach((x) => partes.push(`<span class="verm">${esc(x)}</span>`));
-    return `<div class="topo"><div class="topo-linha"><h1>${{ checklist: 'Checklist', ideias: 'Ideias', estudo: 'Estudo' }[vista] || 'Agenda'}</h1><span>${vista !== 'agenda' ? '<button class="icone" data-acao="vista" data-v="agenda" aria-label="Voltar à agenda">📅</button>' : ''}${vista !== 'ideias' ? '<button class="icone" data-acao="vista" data-v="ideias" aria-label="Ideias">💡</button>' : ''}${vista !== 'estudo' ? '<button class="icone" data-acao="vista" data-v="estudo" aria-label="Estudo">🎓</button>' : ''}${vista !== 'checklist' ? '<button class="icone" data-acao="vista" data-v="checklist" aria-label="Checklist">☑</button>' : ''}<button class="icone" data-acao="atualizar" aria-label="Atualizar">↻</button><button class="icone" data-acao="config" aria-label="Configuração">⚙</button></span></div><div class="estado">${partes.join('')}</div></div>`;
+    return `<div class="topo"><div class="topo-linha"><h1>${{ checklist: 'Checklist', ideias: 'Ideias', estudo: 'Estudos' }[vista] || 'Agenda'}</h1><span>${vista !== 'agenda' ? '<button class="icone" data-acao="vista" data-v="agenda" aria-label="Voltar à agenda">📅</button>' : ''}${vista !== 'ideias' ? '<button class="icone" data-acao="vista" data-v="ideias" aria-label="Ideias">💡</button>' : ''}${vista !== 'estudo' ? '<button class="icone" data-acao="vista" data-v="estudo" aria-label="Estudos">🎓</button>' : ''}${vista !== 'checklist' ? '<button class="icone" data-acao="vista" data-v="checklist" aria-label="Checklist">☑</button>' : ''}<button class="icone" data-acao="atualizar" aria-label="Atualizar">↻</button><button class="icone" data-acao="config" aria-label="Configuração">⚙</button></span></div><div class="estado">${partes.join('')}</div></div>`;
   }
   function calendario(ev) {
     const h = hoje0(); let dias = '';
@@ -291,7 +291,7 @@ if (typeof document !== 'undefined') (function () {
     const quando = (c) => { if (!c) return ''; const [y, m, d] = String(c).split('-'); return `${Number(d)}/${Number(m)}${Number(y) !== new Date().getFullYear() ? '/' + y.slice(2) : ''}`; };
     const cats = [...catsDe(v.ideias), ...(v.ideias.some((x) => !x.cat) ? [''] : [])];
     const bloco = (c) => { const l = v.ideias.filter((x) => (x.cat || '') === c).reverse(); return `<section><h2><span>${cats.length > 1 || c ? esc(c || 'Sem categoria') + ' · ' + l.length : l.length + (l.length === 1 ? ' ideia' : ' ideias')}</span></h2><div class="cartao">${l.map((i) =>
-      `<div class="item"><div class="corpo"><div class="nome ideia-txt">${esc(i.texto)}${tagLocal(i)}</div>${i.criado ? `<div class="linha2">${esc(quando(i.criado))}</div>` : ''}</div></div>`).join('')}</div></section>`; };
+      `<div class="item"><div class="corpo"><div class="nome ideia-txt">${esc(i.texto)}${tagLocal(i)}</div></div>${maisCat('ideia', c)}</div>`).join('')}</div></section>`; };
     return (cats.length ? cats.map(bloco).join('') : '<section><div class="cartao"><div class="vazio">Nenhuma ideia ainda. Toque em + para anotar.</div></div></section>') +
       '<div class="dica">Editar, mudar de categoria e apagar ficam no widget do Mac (seção Ideias da Agenda).</div>';
   }
@@ -299,16 +299,17 @@ if (typeof document !== 'undefined') (function () {
   /* ----- formulários ----- */
   // Estudo: categorias criadas por você no Mac ou aqui; links viram toque para abrir
   const linkifica = (t) => esc(t).replace(/https?:\/\/(?:(?!&quot;|&#39;|&lt;|&gt;)\S)+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+  const maisCat = (tipo, c) => `<button class="mini" data-acao="nova-cat" data-tipo="${tipo}" data-cat="${esc(c)}" aria-label="Novo nesta categoria" style="align-self:center;font-size:20px;line-height:1;padding:2px 10px">＋</button>`;
   const catsDe = (l) => [...new Set(l.map((x) => x.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt'));
   const catsEstudo = (v) => catsDe(v.estudo);
-  const campoCat = (lista) => `<label>Categoria</label><input id="f-cat" list="f-cats" placeholder="Edição, Impressão em madeira…" autocomplete="off"><datalist id="f-cats">${catsDe(lista).map((c) => `<option value="${esc(c)}">`).join('')}</datalist>`;
+  const campoCat = (lista, valor) => `<label>Categoria</label><input id="f-cat" list="f-cats" value="${esc(valor || '')}" placeholder="Edição, Impressão em madeira…" autocomplete="off"><datalist id="f-cats">${catsDe(lista).map((c) => `<option value="${esc(c)}">`).join('')}</datalist>`;
   function estudoTela(v) {
     const cats = [...catsEstudo(v), ...(v.estudo.some((x) => !x.cat) ? [''] : [])];
     const lista = (c) => v.estudo.filter((x) => (x.cat || '') === c).reverse().sort((a, b) => (a.feito ? 1 : 0) - (b.feito ? 1 : 0));
     const corpo = cats.map((c) => { const l = lista(c); return `<section><h2><span>${esc(c || 'Sem categoria')} · ${l.length}</span></h2><div class="cartao">${l.map((i) =>
-      `<div class="item"><div class="corpo"><div class="nome ideia-txt"${i.feito ? ' style="text-decoration:line-through;opacity:.55"' : ''}>${linkifica(i.texto)}${tagLocal(i)}</div></div></div>`).join('')}</div></section>`; }).join('');
+      `<div class="item"><div class="corpo"><div class="nome ideia-txt"${i.feito ? ' style="text-decoration:line-through;opacity:.55"' : ''}>${linkifica(i.texto)}${tagLocal(i)}</div></div>${maisCat('estudo', c)}</div>`).join('')}</div></section>`; }).join('');
     return (corpo || '<section><div class="cartao"><div class="vazio">Nada ainda. Toque em + para guardar um link ou uma técnica.</div></div></section>') +
-      '<div class="dica">Marcar como aprendido, editar e apagar ficam no widget do Mac (seção Estudo da Agenda).</div>';
+      '<div class="dica">Marcar como aprendido, editar e apagar ficam no widget do Mac (seção Estudos da Agenda).</div>';
   }
 
   const optsEtapa = ETAPAS.slice(0, 4).map((e) => `<option value="${e}">${ETAPA_TXT[e]}</option>`).join('');
@@ -333,9 +334,9 @@ if (typeof document !== 'undefined') (function () {
           <div class="duas" style="grid-template-columns:1fr 1fr"><div><label>Valor total (R$)</label><input id="f-valor" inputmode="decimal" placeholder="0"></div><div><label>Sinal recebido (R$)</label><input id="f-sinal" inputmode="decimal" placeholder="0"></div></div>`,
         post: `<label>Data</label><input type="date" id="f-data" value="${dia || iso(hoje0())}"><label>Formato</label><select id="f-formato">${FORMATOS.map((f) => `<option>${f}</option>`).join('')}</select>
           <label>Sobre o quê</label><input id="f-titulo" placeholder="Carrossel da canoa havaiana" autocomplete="off">`,
-        estudo: `<label>Categoria</label><input id="f-cat" list="f-cats" placeholder="Edição, Impressão em madeira…" autocomplete="off"><datalist id="f-cats">${catsEstudo(visao(snap, enviados, fila)).map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
+        estudo: `${campoCat(visao(snap, enviados, fila).estudo, folha.cat)}
           <label>Link ou técnica</label><textarea id="f-texto" rows="4" placeholder="Cole o link ou escreva a técnica"></textarea>`,
-        ideia: `${campoCat(visao(snap, enviados, fila).ideias)}<label>Ideia (fotografia, composição, projeto…)</label><textarea id="f-texto" rows="5" placeholder="Toque no microfone do teclado para ditar"></textarea>`,
+        ideia: `${campoCat(visao(snap, enviados, fila).ideias, folha.cat)}<label>Ideia (fotografia, composição, projeto…)</label><textarea id="f-texto" rows="5" placeholder="Toque no microfone do teclado para ditar"></textarea>`,
       }[folha.tipo];
       corpo = `<h3>${{ pendencia: 'Nova pendência', trabalho: 'Novo trabalho', post: 'Novo post', ideia: 'Nova ideia', estudo: 'Novo estudo' }[folha.tipo]}</h3>${campos}<div class="erro" id="f-erro"></div>
         <div class="botoes"><button class="btn sec" data-acao="fechar">Cancelar</button><button class="btn" data-acao="salvar">Guardar</button></div>
@@ -411,6 +412,7 @@ if (typeof document !== 'undefined') (function () {
     if (a === 'fechar') { folha = null; render(); }
     else if (a === 'atualizar') { sincroniza(); }
     else if (a === 'vista') { vista = el.dataset.v || 'agenda'; guarda.gravar('vista', vista); window.scrollTo(0, 0); render(); }
+    else if (a === 'nova-cat') { folha = { tipo: el.dataset.tipo, dia: null, cat: el.dataset.cat || '' }; render(); }
     else if (a === 'nova-estudo') { folha = { tipo: 'estudo', dia: null }; render(); }
     else if (a === 'nova-ideia') { folha = { tipo: 'ideia', dia: null }; render(); }
     else if (a === 'ck-aba') { ckAba = el.dataset.aba; guarda.gravar('ckAba', ckAba); render(); }
