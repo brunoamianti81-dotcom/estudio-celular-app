@@ -4,7 +4,7 @@
 // repositório privado do GitHub; o Mac aplica os bilhetes nos arquivos de verdade.
 // Sem internet: mostra a última agenda guardada e segura o que você adicionar até conseguir enviar.
 
-const BUILD = '08/12 23:34';
+const BUILD = '09/12 00:48';
 
 /* ---------- datas e textos ---------- */
 const DIA = 864e5;
@@ -80,9 +80,9 @@ const impressao = (t, x, c) => { const s = (t || '') + '\0' + (x || '') + '\0' +
 
 // Agenda como o Mac publicou + o que ainda não chegou lá (a enviar / enviado e aguardando o Mac).
 function visao(snap, enviados, fila) {
-  const s = snap || { jobs: [], pendencias: [], posts: [], ideias: [], estudo: [], notas: [] };
+  const s = snap || { jobs: [], pendencias: [], posts: [], ideias: [], estudo: [], notas: [], compras: [] };
   const jobs = s.jobs.map((x) => ({ ...x })), pend = s.pendencias.map((x) => ({ ...x }));
-  const posts = s.posts.map((x) => ({ ...x })), ideias = s.ideias.map((x) => ({ ...x })), estudo = (s.estudo || []).map((x) => ({ ...x })), notas = (s.notas || []).map((x) => ({ ...x }));
+  const posts = s.posts.map((x) => ({ ...x })), ideias = s.ideias.map((x) => ({ ...x })), estudo = (s.estudo || []).map((x) => ({ ...x })), notas = (s.notas || []).map((x) => ({ ...x })), compras = (s.compras || []).map((x) => ({ ...x }));
   const tem = (l, id) => l.some((x) => x.id === id);
   const todos = [...enviados.map((e) => ({ b: e.b, local: 'enviado' })), ...fila.map((b) => ({ b, local: 'a enviar' }))];
   for (const { b, local } of todos) {
@@ -95,9 +95,11 @@ function visao(snap, enviados, fila) {
     else if (b.tipo === 'estudo' && !tem(estudo, id)) estudo.push({ id, texto: b.texto, cat: b.cat || '', criado: String(b.criado || '').slice(0, 10), local });
     else if (b.tipo === 'nota' && !tem(notas, id)) notas.push({ id, titulo: b.titulo || '', texto: b.texto || '', cat: b.cat || '', criado: String(b.criado || '').slice(0, 10), local });
     else if (b.tipo === 'nota-edita') { const n = notas.find((x) => x.id === b.alvo); if (n) { n.titulo = b.titulo || ''; n.texto = b.texto || ''; n.cat = b.cat || ''; n.local = local; } }
+    else if (b.tipo === 'compra' && !tem(compras, id)) compras.push({ id, texto: b.texto, cat: b.cat === 'equip' ? 'equip' : 'dia', feito: null, local });
+    else if (b.tipo === 'compra-feita') { const it = compras.find((x) => x.id === b.alvo); if (it) { it.feito = b.feito ? Date.now() : null; it.local = local; } }
     else if (b.tipo === 'feita') { const it = pend.find((x) => x.id === b.alvo); if (it) { it.feito = b.feito ? Date.now() : null; it.local = local; } }
   }
-  return { jobs, pend, posts, ideias, estudo, notas };
+  return { jobs, pend, posts, ideias, estudo, notas, compras };
 }
 
 // Quando o Mac já refletiu o que mandamos, o aviso "aguardando o Mac" sai.
@@ -114,6 +116,8 @@ function podar(enviados, snap) {
     if (b.tipo === 'estudo') return !(s.estudo || []).some((x) => x.id === id);
     if (b.tipo === 'nota') return !(s.notas || []).some((x) => x.id === id);
     if (b.tipo === 'nota-edita') { const n = (s.notas || []).find((x) => x.id === b.alvo); return !((n && impressao(n.titulo, n.texto, n.cat) === impressao(b.titulo, b.texto, b.cat)) || (s.notas || []).some((x) => x.id === id)); }
+    if (b.tipo === 'compra') return !(s.compras || []).some((x) => x.id === id);
+    if (b.tipo === 'compra-feita') { const it = (s.compras || []).find((x) => x.id === b.alvo); return !!it && (!!it.feito) !== b.feito; }
     if (b.tipo === 'feita') { const it = s.pendencias.find((x) => x.id === b.alvo); return !!it && (!!it.feito) !== b.feito; }
     return false;
   });
@@ -223,7 +227,7 @@ if (typeof document !== 'undefined') (function () {
     if (fila.length) partes.push(`<span class="ambar">${fila.length} para enviar</span>`);
     if (rede.erro) partes.push(`<span class="verm">${esc(rede.erro)}</span>`);
     if (snap && snap.avisos) snap.avisos.forEach((x) => partes.push(`<span class="verm">${esc(x)}</span>`));
-    return `<div class="topo"><div class="topo-linha"><h1>${{ checklist: 'Checklist', ideias: 'Ideias', estudo: 'Estudos', notas: 'Anotações' }[vista] || 'Agenda e Notas'}</h1><span>${[['agenda', '📅', 'Agenda'], ['ideias', '💡', 'Ideias'], ['estudo', '🎓', 'Estudos'], ['notas', '📝', 'Anotações'], ['checklist', '☑', 'Checklist']].map(([v, ic, nome]) => `<button class="icone${vista === v ? ' ativo' : ''}" data-acao="vista" data-v="${v}" aria-label="${nome}"${vista === v ? ' aria-current="page"' : ''}>${ic}</button>`).join('')}<button class="icone" data-acao="atualizar" aria-label="Atualizar">↻</button><button class="icone" data-acao="config" aria-label="Configuração">⚙</button></span></div><div class="estado">${partes.join('')}</div></div>`;
+    return `<div class="topo"><div class="topo-linha"><h1>${{ checklist: 'Checklist', ideias: 'Ideias', estudo: 'Estudos', notas: 'Anotações', compras: 'Compras' }[vista] || 'Agenda e Notas'}</h1><span>${[['agenda', '📅', 'Agenda'], ['ideias', '💡', 'Ideias'], ['estudo', '🎓', 'Estudos'], ['notas', '📝', 'Anotações'], ['compras', '🛒', 'Compras'], ['checklist', '☑', 'Checklist']].map(([v, ic, nome]) => `<button class="icone${vista === v ? ' ativo' : ''}" data-acao="vista" data-v="${v}" aria-label="${nome}"${vista === v ? ' aria-current="page"' : ''}>${ic}</button>`).join('')}<button class="icone" data-acao="atualizar" aria-label="Atualizar">↻</button><button class="icone" data-acao="config" aria-label="Configuração">⚙</button></span></div><div class="estado">${partes.join('')}</div></div>`;
   }
   function calendario(ev) {
     const h = hoje0(); let dias = '';
@@ -305,6 +309,15 @@ if (typeof document !== 'undefined') (function () {
   }
 
   // Anotações (substitui o Samsung Notes): lista por categoria; tocar abre a nota inteira para ler
+  function comprasTela(v) {
+    const grupo = (id, nome) => {
+      const todos = v.compras.filter((i) => (i.cat === 'equip' ? 'equip' : 'dia') === id);
+      const l = [...todos.filter((i) => !i.feito), ...todos.filter((i) => i.feito)];
+      return `<section><h2><span>${nome}${todos.some((i) => !i.feito) ? ' · ' + todos.filter((i) => !i.feito).length : ''}</span><button class="mini" data-acao="nova-compra" data-cat="${id}" aria-label="Nova compra em ${nome}" style="font-size:20px;line-height:1;padding:2px 10px">+</button></h2><div class="cartao">${l.length ? l.map((i) =>
+        `<div class="item${i.feito ? ' feita' : ''}"><button class="caixa${i.feito ? ' on' : ''}" data-acao="compra-feita" data-id="${esc(i.id)}" aria-label="${i.feito ? 'Desmarcar' : 'Marcar como comprado'}">${i.feito ? '✓' : ''}</button><div class="corpo"><div class="nome">${esc(i.texto)}${tagLocal(i)}</div></div></div>`).join('') : '<div class="vazio">Nada para comprar.</div>'}</div></section>`;
+    };
+    return grupo('dia', 'Dia a dia') + grupo('equip', 'Equipamentos') + '<div class="dica">Marque o que já comprou. Editar, mover e apagar ficam no widget do Mac (seção Compras da Agenda).</div>';
+  }
   function notasTela(v) {
     const cats = [...catsDe(v.notas), ...(v.notas.some((x) => !x.cat) ? [''] : [])];
     const recente = (n) => String(n.editado || n.criado || '');
@@ -364,9 +377,11 @@ if (typeof document !== 'undefined') (function () {
           <label>Link ou técnica</label><textarea id="f-texto" rows="4" placeholder="Cole o link ou escreva a técnica"></textarea>`,
         nota: `${campoCat(visao(snap, enviados, fila).notas, folha.cat)}<label>Título</label><input id="f-titulo" placeholder="Opcional" autocomplete="off" value="${esc(folha.titulo || '')}">
           <label>Anotação</label><textarea id="f-texto" rows="10" placeholder="Escreva ou toque no microfone do teclado para ditar">${esc(folha.texto || '')}</textarea>`,
+        compra: `<label>Categoria</label><select id="f-cat"><option value="dia"${folha.cat === 'equip' ? '' : ' selected'}>Dia a dia</option><option value="equip"${folha.cat === 'equip' ? ' selected' : ''}>Equipamentos</option></select>
+          <label>O que comprar (um por linha)</label><textarea id="f-texto" rows="5" placeholder="Café&#10;Pilhas AA"></textarea>`,
         ideia: `${campoCat(visao(snap, enviados, fila).ideias, folha.cat)}<label>Ideia (fotografia, composição, projeto…)</label><textarea id="f-texto" rows="5" placeholder="Toque no microfone do teclado para ditar"></textarea>`,
       }[folha.tipo];
-      corpo = `<h3>${{ pendencia: 'Nova pendência', trabalho: 'Novo trabalho', post: 'Novo post', ideia: 'Nova ideia', estudo: 'Novo estudo', nota: folha.editaId ? 'Editar anotação' : 'Nova anotação' }[folha.tipo]}</h3>${campos}<div class="erro" id="f-erro"></div>
+      corpo = `<h3>${{ pendencia: 'Nova pendência', trabalho: 'Novo trabalho', post: 'Novo post', ideia: 'Nova ideia', estudo: 'Novo estudo', nota: folha.editaId ? 'Editar anotação' : 'Nova anotação', compra: 'Nova compra' }[folha.tipo]}</h3>${campos}<div class="erro" id="f-erro"></div>
         <div class="botoes"><button class="btn sec" data-acao="fechar">Cancelar</button><button class="btn" data-acao="salvar">Guardar</button></div>
         <div class="dica">Fica guardado no celular e vai para o Mac assim que houver internet.</div>`;
     }
@@ -394,6 +409,13 @@ if (typeof document !== 'undefined') (function () {
     if (t === 'post') {
       if (!val('f-data')) return 'Escolha a data.'; if (!val('f-titulo')) return 'Escreva sobre o quê é o post.';
       return [bilhete('post', { data: val('f-data'), formato: val('f-formato'), titulo: val('f-titulo') })];
+    }
+    if (t === 'compra') {
+      const linhas = val('f-texto').split(/\n|;/).map((x) => x.trim()).filter(Boolean);
+      if (!linhas.length) return 'Escreva o que comprar.';
+      if (linhas.length > 30) return 'Muitos itens de uma vez (máximo 30).';
+      if (linhas.some((x) => x.length > 300)) return 'Item longo demais (máximo 300 letras).';
+      return linhas.map((x) => bilhete('compra', { texto: x, cat: val('f-cat') === 'equip' ? 'equip' : 'dia' }));
     }
     if (t === 'estudo') {
       if (!val('f-texto')) return 'Escreva ou cole o que quer estudar.';
@@ -440,6 +462,7 @@ if (typeof document !== 'undefined') (function () {
     const v = visao(snap, enviados, fila), ev = eventosPorDia(v);
     if (vista === 'checklist') { app.innerHTML = `<main>${topo(v)}${checklist()}</main>${folhaHtml()}`; window.scrollTo(0, scroll); return; }
     if (vista === 'notas') { app.innerHTML = `<main>${topo(v)}${notasTela(v)}</main><button class="fab" data-acao="nova-nota" aria-label="Nova anotação">+</button>${folhaHtml()}`; window.scrollTo(0, scroll); return; }
+    if (vista === 'compras') { app.innerHTML = `<main>${topo(v)}${comprasTela(v)}</main><button class="fab" data-acao="nova-compra" aria-label="Nova compra">+</button>${folhaHtml()}`; window.scrollTo(0, scroll); return; }
     if (vista === 'estudo') { app.innerHTML = `<main>${topo(v)}${estudoTela(v)}</main><button class="fab" data-acao="nova-estudo" aria-label="Novo estudo">+</button>${folhaHtml()}`; window.scrollTo(0, scroll); return; }
     if (vista === 'ideias') { app.innerHTML = `<main>${topo(v)}${ideiasTela(v)}</main><button class="fab" data-acao="nova-ideia" aria-label="Nova ideia">+</button>${folhaHtml()}`; window.scrollTo(0, scroll); return; }
     app.innerHTML = `<main>${topo(v)}${calendario(ev)}${painelDia(ev)}${trabalhos(v)}${pendencias(v)}${instagram(v)}</main><button class="fab" data-acao="novo" aria-label="Adicionar">+</button>${folhaHtml()}`;
@@ -462,6 +485,11 @@ if (typeof document !== 'undefined') (function () {
     else if (a === 'editar-nota') {
       const n = visao(snap, enviados, fila).notas.find((x) => x.id === folha.id); if (!n || n.local) return;
       folha = { tipo: 'nota', dia: null, editaId: n.id, base: impressao(n.titulo, n.texto, n.cat), titulo: n.titulo || '', texto: n.texto || '', cat: n.cat || '' }; render();
+    }
+    else if (a === 'nova-compra') { folha = { tipo: 'compra', dia: null, cat: el.dataset.cat || 'dia' }; render(); }
+    else if (a === 'compra-feita') {
+      const it = visao(snap, enviados, fila).compras.find((x) => x.id === el.dataset.id); if (!it) return;
+      fila.push(bilhete('compra-feita', { alvo: it.id, feito: !it.feito })); salva(); render(); enviar();
     }
     else if (a === 'nova-nota') { folha = { tipo: 'nota', dia: null }; render(); }
     else if (a === 'ver-nota') { folha = { tipo: 'ver-nota', id: el.dataset.id }; render(); }
