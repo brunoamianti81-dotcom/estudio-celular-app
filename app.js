@@ -4,7 +4,7 @@
 // repositório privado do GitHub; o Mac aplica os bilhetes nos arquivos de verdade.
 // Sem internet: mostra a última agenda guardada e segura o que você adicionar até conseguir enviar.
 
-const BUILD = '08/12 23:26';
+const BUILD = '08/12 23:34';
 
 /* ---------- datas e textos ---------- */
 const DIA = 864e5;
@@ -223,7 +223,7 @@ if (typeof document !== 'undefined') (function () {
     if (fila.length) partes.push(`<span class="ambar">${fila.length} para enviar</span>`);
     if (rede.erro) partes.push(`<span class="verm">${esc(rede.erro)}</span>`);
     if (snap && snap.avisos) snap.avisos.forEach((x) => partes.push(`<span class="verm">${esc(x)}</span>`));
-    return `<div class="topo"><div class="topo-linha"><h1>${{ checklist: 'Checklist', ideias: 'Ideias', estudo: 'Estudos', notas: 'Anotações' }[vista] || 'Agenda e Notas'}</h1><span>${vista !== 'agenda' ? '<button class="icone" data-acao="vista" data-v="agenda" aria-label="Voltar à agenda">📅</button>' : ''}${vista !== 'ideias' ? '<button class="icone" data-acao="vista" data-v="ideias" aria-label="Ideias">💡</button>' : ''}${vista !== 'estudo' ? '<button class="icone" data-acao="vista" data-v="estudo" aria-label="Estudos">🎓</button>' : ''}${vista !== 'notas' ? '<button class="icone" data-acao="vista" data-v="notas" aria-label="Anotações">📝</button>' : ''}${vista !== 'checklist' ? '<button class="icone" data-acao="vista" data-v="checklist" aria-label="Checklist">☑</button>' : ''}<button class="icone" data-acao="atualizar" aria-label="Atualizar">↻</button><button class="icone" data-acao="config" aria-label="Configuração">⚙</button></span></div><div class="estado">${partes.join('')}</div></div>`;
+    return `<div class="topo"><div class="topo-linha"><h1>${{ checklist: 'Checklist', ideias: 'Ideias', estudo: 'Estudos', notas: 'Anotações' }[vista] || 'Agenda e Notas'}</h1><span>${[['agenda', '📅', 'Agenda'], ['ideias', '💡', 'Ideias'], ['estudo', '🎓', 'Estudos'], ['notas', '📝', 'Anotações'], ['checklist', '☑', 'Checklist']].map(([v, ic, nome]) => `<button class="icone${vista === v ? ' ativo' : ''}" data-acao="vista" data-v="${v}" aria-label="${nome}"${vista === v ? ' aria-current="page"' : ''}>${ic}</button>`).join('')}<button class="icone" data-acao="atualizar" aria-label="Atualizar">↻</button><button class="icone" data-acao="config" aria-label="Configuração">⚙</button></span></div><div class="estado">${partes.join('')}</div></div>`;
   }
   function calendario(ev) {
     const h = hoje0(); let dias = '';
