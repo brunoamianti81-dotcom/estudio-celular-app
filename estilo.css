@@ -14,8 +14,9 @@ main { max-width: 640px; margin: 0 auto; padding: 0 16px; }
 /* topo */
 .topo { position: sticky; top: 0; z-index: 5; background: rgba(14,22,30,0.96); padding: 12px 16px 8px; margin: 0 -16px; }
 .topo-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.topo h1 { font-size: 20px; margin: 0; }
-.icone { background: none; border: 0; font-size: 22px; min-width: 44px; min-height: 44px; border-radius: 12px; color: var(--azul); }
+.topo h1 { font-size: 20px; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topo-linha > span { display: flex; flex: none; }
+.icone { background: none; border: 0; font-size: 20px; min-width: 38px; min-height: 44px; padding: 0; border-radius: 12px; color: var(--azul); }
 .icone:active { background: var(--linha); }
 .estado { font-size: 13px; color: var(--suave); display: flex; flex-wrap: wrap; gap: 2px 12px; }
 
@@ -100,3 +101,6 @@ textarea { min-height: 84px; resize: vertical; }
 .mini { background: none; border: 0; color: var(--azul); font-size: 13px; text-transform: none; letter-spacing: 0; padding: 8px 0; }
 [data-acao="ck"] { cursor: pointer; }
 .ideia-txt { white-space: pre-wrap; }
+
+.nota-previa { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nota-corpo { margin: 10px 0 14px; max-height: 55vh; overflow-y: auto; overflow-wrap: anywhere; line-height: 1.4; }
