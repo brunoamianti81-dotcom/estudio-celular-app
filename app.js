@@ -4,6 +4,8 @@
 // repositório privado do GitHub; o Mac aplica os bilhetes nos arquivos de verdade.
 // Sem internet: mostra a última agenda guardada e segura o que você adicionar até conseguir enviar.
 
+const BUILD = '08/12 23:26';
+
 /* ---------- datas e textos ---------- */
 const DIA = 864e5;
 const DSEM = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -423,6 +425,8 @@ if (typeof document !== 'undefined') (function () {
   /* ----- tela principal ----- */
   function telaConfig() {
     return `<div class="config"><h1>Conectar ao Mac</h1><ol><li>Repositório de dados (já preenchido, só confira).</li><li>Cole o token que o Claude te passou. Ele fica só neste celular.</li></ol>
+      <div class="suave" style="margin:8px 0">Versão da página: ${esc(BUILD)}</div>
+      <button class="btn sec" data-acao="recarregar" style="width:100%;margin-bottom:6px">Atualizar a página (mantém token e anotações)</button>
       <label>Repositório de dados</label><input id="c-repo" value="${esc((cfg && cfg.repo) || 'brunoamianti81-dotcom/estudio-celular')}" autocapitalize="off" autocomplete="off">
       <label>Token de acesso</label><input id="c-token" type="password" autocomplete="off" placeholder="github_pat_…" value="">
       <div class="erro" id="c-erro"></div><div class="botoes">${cfg ? '<button class="btn sec" data-acao="config-cancela">Voltar</button>' : ''}<button class="btn" data-acao="config-salva">Conectar</button></div></div>`;
@@ -466,6 +470,10 @@ if (typeof document !== 'undefined') (function () {
     else if (a === 'ck-aba') { ckAba = el.dataset.aba; guarda.gravar('ckAba', ckAba); render(); }
     else if (a === 'ck') { const l = new Set(ckMarcas[ckAba] || []); l.has(el.dataset.id) ? l.delete(el.dataset.id) : l.add(el.dataset.id); ckMarcas[ckAba] = [...l]; guarda.gravar('ckMarcas', ckMarcas); render(); }
     else if (a === 'ck-zera') { if (confirm('Desmarcar todos os itens desta lista?')) { ckMarcas[ckAba] = []; guarda.gravar('ckMarcas', ckMarcas); render(); } }
+    else if (a === 'recarregar') {   // limpa só o cache da página (não mexe em token, fila nem dados) e baixa tudo de novo
+      try { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map((r) => r.unregister())); const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); } catch (err) {}
+      location.reload();
+    }
     else if (a === 'config') { mostrandoConfig = true; render(); }
     else if (a === 'config-cancela') { mostrandoConfig = false; render(); }
     else if (a === 'config-salva') {
