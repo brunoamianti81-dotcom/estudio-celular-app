@@ -73,6 +73,8 @@ function proxima(j) {
 const novoId = () => 'b-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6).padEnd(4, '0');
 const bilhete = (tipo, campos) => ({ v: 1, id: novoId(), criado: new Date().toISOString(), tipo, ...campos });
 const itemId = (b) => 'c' + b.id.slice(2);   // o Mac usa a mesma regra
+// Impressão digital de uma anotação (FNV-1a 32 bits): a edição só entra no Mac se a nota ainda estiver como o celular viu. Igual à do sincroniza.py.
+const impressao = (t, x, c) => { const s = (t || '') + '\0' + (x || '') + '\0' + (c || ''); let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
 
 // Agenda como o Mac publicou + o que ainda não chegou lá (a enviar / enviado e aguardando o Mac).
 function visao(snap, enviados, fila) {
@@ -90,6 +92,7 @@ function visao(snap, enviados, fila) {
     else if (b.tipo === 'ideia' && !tem(ideias, id)) ideias.push({ id, texto: b.texto, cat: b.cat || '', criado: String(b.criado || '').slice(0, 10), local });
     else if (b.tipo === 'estudo' && !tem(estudo, id)) estudo.push({ id, texto: b.texto, cat: b.cat || '', criado: String(b.criado || '').slice(0, 10), local });
     else if (b.tipo === 'nota' && !tem(notas, id)) notas.push({ id, titulo: b.titulo || '', texto: b.texto || '', cat: b.cat || '', criado: String(b.criado || '').slice(0, 10), local });
+    else if (b.tipo === 'nota-edita') { const n = notas.find((x) => x.id === b.alvo); if (n) { n.titulo = b.titulo || ''; n.texto = b.texto || ''; n.cat = b.cat || ''; n.local = local; } }
     else if (b.tipo === 'feita') { const it = pend.find((x) => x.id === b.alvo); if (it) { it.feito = b.feito ? Date.now() : null; it.local = local; } }
   }
   return { jobs, pend, posts, ideias, estudo, notas };
@@ -108,6 +111,7 @@ function podar(enviados, snap) {
     if (b.tipo === 'ideia') return !s.ideias.some((x) => x.id === id);
     if (b.tipo === 'estudo') return !(s.estudo || []).some((x) => x.id === id);
     if (b.tipo === 'nota') return !(s.notas || []).some((x) => x.id === id);
+    if (b.tipo === 'nota-edita') { const n = (s.notas || []).find((x) => x.id === b.alvo); return !((n && impressao(n.titulo, n.texto, n.cat) === impressao(b.titulo, b.texto, b.cat)) || (s.notas || []).some((x) => x.id === id)); }
     if (b.tipo === 'feita') { const it = s.pendencias.find((x) => x.id === b.alvo); return !!it && (!!it.feito) !== b.feito; }
     return false;
   });
@@ -137,7 +141,7 @@ function itensDaAba(ck, aba) {
     .filter((s) => s.itens.length);
 }
 
-if (typeof module !== 'undefined') module.exports = { itensDaAba, parseValor, quando, prazoPend, visao, podar, eventosPorDia, bilhete, itemId, proxima, saldo, idadeTxt, esc };
+if (typeof module !== 'undefined') module.exports = { impressao, itensDaAba, parseValor, quando, prazoPend, visao, podar, eventosPorDia, bilhete, itemId, proxima, saldo, idadeTxt, esc };
 
 /* ---------- a tela (só no navegador) ---------- */
 if (typeof document !== 'undefined') (function () {
@@ -217,7 +221,7 @@ if (typeof document !== 'undefined') (function () {
     if (fila.length) partes.push(`<span class="ambar">${fila.length} para enviar</span>`);
     if (rede.erro) partes.push(`<span class="verm">${esc(rede.erro)}</span>`);
     if (snap && snap.avisos) snap.avisos.forEach((x) => partes.push(`<span class="verm">${esc(x)}</span>`));
-    return `<div class="topo"><div class="topo-linha"><h1>${{ checklist: 'Checklist', ideias: 'Ideias', estudo: 'Estudos', notas: 'Anotações' }[vista] || 'Agenda'}</h1><span>${vista !== 'agenda' ? '<button class="icone" data-acao="vista" data-v="agenda" aria-label="Voltar à agenda">📅</button>' : ''}${vista !== 'ideias' ? '<button class="icone" data-acao="vista" data-v="ideias" aria-label="Ideias">💡</button>' : ''}${vista !== 'estudo' ? '<button class="icone" data-acao="vista" data-v="estudo" aria-label="Estudos">🎓</button>' : ''}${vista !== 'notas' ? '<button class="icone" data-acao="vista" data-v="notas" aria-label="Anotações">📝</button>' : ''}${vista !== 'checklist' ? '<button class="icone" data-acao="vista" data-v="checklist" aria-label="Checklist">☑</button>' : ''}<button class="icone" data-acao="atualizar" aria-label="Atualizar">↻</button><button class="icone" data-acao="config" aria-label="Configuração">⚙</button></span></div><div class="estado">${partes.join('')}</div></div>`;
+    return `<div class="topo"><div class="topo-linha"><h1>${{ checklist: 'Checklist', ideias: 'Ideias', estudo: 'Estudos', notas: 'Anotações' }[vista] || 'Agenda e Notas'}</h1><span>${vista !== 'agenda' ? '<button class="icone" data-acao="vista" data-v="agenda" aria-label="Voltar à agenda">📅</button>' : ''}${vista !== 'ideias' ? '<button class="icone" data-acao="vista" data-v="ideias" aria-label="Ideias">💡</button>' : ''}${vista !== 'estudo' ? '<button class="icone" data-acao="vista" data-v="estudo" aria-label="Estudos">🎓</button>' : ''}${vista !== 'notas' ? '<button class="icone" data-acao="vista" data-v="notas" aria-label="Anotações">📝</button>' : ''}${vista !== 'checklist' ? '<button class="icone" data-acao="vista" data-v="checklist" aria-label="Checklist">☑</button>' : ''}<button class="icone" data-acao="atualizar" aria-label="Atualizar">↻</button><button class="icone" data-acao="config" aria-label="Configuração">⚙</button></span></div><div class="estado">${partes.join('')}</div></div>`;
   }
   function calendario(ev) {
     const h = hoje0(); let dias = '';
@@ -308,7 +312,7 @@ if (typeof document !== 'undefined') (function () {
       return `<section><h2><span>${cats.length > 1 || c ? esc(c || 'Sem categoria') + ' · ' + l.length : l.length + (l.length === 1 ? ' anotação' : ' anotações')}</span></h2><div class="cartao">${l.map((n) =>
         `<div class="item" data-acao="ver-nota" data-id="${esc(n.id)}" style="cursor:pointer"><div class="corpo"><div class="nome">${esc(tit(n))}${tagLocal(n)}</div>${previa(n) ? `<div class="linha2 nota-previa">${esc(previa(n))}</div>` : ''}</div>${maisCat('nota', c)}</div>`).join('')}</div></section>`; };
     return (cats.length ? cats.map(bloco).join('') : '<section><div class="cartao"><div class="vazio">Nenhuma anotação ainda. Toque em + para escrever.</div></div></section>') +
-      '<div class="dica">Editar, mudar de categoria e apagar ficam no widget do Mac (seção Anotações da Agenda).</div>';
+      '<div class="dica">Toque numa anotação para ler e editar. Apagar fica no widget do Mac (seção Anotações da Agenda).</div>';
   }
 
   /* ----- formulários ----- */
@@ -336,7 +340,7 @@ if (typeof document !== 'undefined') (function () {
     if (folha.tipo === 'ver-nota') {
       const n = visao(snap, enviados, fila).notas.find((x) => x.id === folha.id);
       return `<div class="veu" data-acao="fechar-veu"><div class="folha" role="dialog" aria-modal="true">${n ? `<h3>${esc(n.titulo || 'Anotação')}</h3>${n.cat ? `<div class="suave">${esc(n.cat)}</div>` : ''}<div class="ideia-txt nota-corpo">${linkifica(n.texto || '')}</div>${tagLocal(n)}` : '<div class="vazio">Anotação não encontrada.</div>'}
-        <div class="botoes"><button class="btn sec" data-acao="fechar">Fechar</button></div><div class="dica">Para editar, use o widget no Mac.</div></div></div>`;
+        <div class="botoes"><button class="btn sec" data-acao="fechar">Fechar</button>${n && !n.local ? '<button class="btn" data-acao="editar-nota">Editar</button>' : ''}</div><div class="dica">${n && n.local ? 'Aguarde o envio chegar ao Mac para editar de novo.' : 'Apagar fica no widget do Mac.'}</div></div></div>`;
     }
     if (folha.tipo === 'menu') corpo = `<h3>${dia ? 'Adicionar em ' + esc(fmtData(dia)) : 'Adicionar'}</h3><div class="opcoes">
       <button class="opcao" data-acao="form" data-tipo="pendencia">Pendência</button><button class="opcao" data-acao="form" data-tipo="trabalho">Trabalho</button>
@@ -356,11 +360,11 @@ if (typeof document !== 'undefined') (function () {
           <label>Sobre o quê</label><input id="f-titulo" placeholder="Carrossel da canoa havaiana" autocomplete="off">`,
         estudo: `${campoCat(visao(snap, enviados, fila).estudo, folha.cat)}
           <label>Link ou técnica</label><textarea id="f-texto" rows="4" placeholder="Cole o link ou escreva a técnica"></textarea>`,
-        nota: `${campoCat(visao(snap, enviados, fila).notas, folha.cat)}<label>Título</label><input id="f-titulo" placeholder="Opcional" autocomplete="off">
-          <label>Anotação</label><textarea id="f-texto" rows="10" placeholder="Escreva ou toque no microfone do teclado para ditar"></textarea>`,
+        nota: `${campoCat(visao(snap, enviados, fila).notas, folha.cat)}<label>Título</label><input id="f-titulo" placeholder="Opcional" autocomplete="off" value="${esc(folha.titulo || '')}">
+          <label>Anotação</label><textarea id="f-texto" rows="10" placeholder="Escreva ou toque no microfone do teclado para ditar">${esc(folha.texto || '')}</textarea>`,
         ideia: `${campoCat(visao(snap, enviados, fila).ideias, folha.cat)}<label>Ideia (fotografia, composição, projeto…)</label><textarea id="f-texto" rows="5" placeholder="Toque no microfone do teclado para ditar"></textarea>`,
       }[folha.tipo];
-      corpo = `<h3>${{ pendencia: 'Nova pendência', trabalho: 'Novo trabalho', post: 'Novo post', ideia: 'Nova ideia', estudo: 'Novo estudo', nota: 'Nova anotação' }[folha.tipo]}</h3>${campos}<div class="erro" id="f-erro"></div>
+      corpo = `<h3>${{ pendencia: 'Nova pendência', trabalho: 'Novo trabalho', post: 'Novo post', ideia: 'Nova ideia', estudo: 'Novo estudo', nota: folha.editaId ? 'Editar anotação' : 'Nova anotação' }[folha.tipo]}</h3>${campos}<div class="erro" id="f-erro"></div>
         <div class="botoes"><button class="btn sec" data-acao="fechar">Cancelar</button><button class="btn" data-acao="salvar">Guardar</button></div>
         <div class="dica">Fica guardado no celular e vai para o Mac assim que houver internet.</div>`;
     }
@@ -400,6 +404,12 @@ if (typeof document !== 'undefined') (function () {
       if (val('f-titulo').length > 200) return 'Título longo demais (máximo 200 letras).';
       if (val('f-texto').length > 8000) return 'Anotação longa demais (máximo 8000 letras).';
       if (val('f-cat').length > 60) return 'Nome de categoria longo demais (máximo 60 letras).';
+      if (folha.editaId) {
+        if (impressao(val('f-titulo'), val('f-texto'), val('f-cat')) === folha.base) return [];   // nada mudou: nada a enviar
+        const e = bilhete('nota-edita', { alvo: folha.editaId, base: folha.base, titulo: val('f-titulo'), texto: val('f-texto'), cat: val('f-cat') });
+        if (new Blob([JSON.stringify(e)]).size > 19000) return 'Anotação grande demais para enviar de uma vez. Divida em duas.';
+        return [e];
+      }
       const b = bilhete('nota', { titulo: val('f-titulo'), texto: val('f-texto'), cat: val('f-cat') });
       if (new Blob([JSON.stringify(b)]).size > 19000) return 'Anotação grande demais para enviar de uma vez. Divida em duas.';
       return [b];
@@ -445,6 +455,10 @@ if (typeof document !== 'undefined') (function () {
     else if (a === 'atualizar') { sincroniza(); }
     else if (a === 'vista') { vista = el.dataset.v || 'agenda'; guarda.gravar('vista', vista); window.scrollTo(0, 0); render(); }
     else if (a === 'nova-cat') { folha = { tipo: el.dataset.tipo, dia: null, cat: el.dataset.cat || '' }; render(); }
+    else if (a === 'editar-nota') {
+      const n = visao(snap, enviados, fila).notas.find((x) => x.id === folha.id); if (!n || n.local) return;
+      folha = { tipo: 'nota', dia: null, editaId: n.id, base: impressao(n.titulo, n.texto, n.cat), titulo: n.titulo || '', texto: n.texto || '', cat: n.cat || '' }; render();
+    }
     else if (a === 'nova-nota') { folha = { tipo: 'nota', dia: null }; render(); }
     else if (a === 'ver-nota') { folha = { tipo: 'ver-nota', id: el.dataset.id }; render(); }
     else if (a === 'nova-estudo') { folha = { tipo: 'estudo', dia: null }; render(); }
@@ -475,6 +489,7 @@ if (typeof document !== 'undefined') (function () {
     else if (a === 'salvar') {
       const r = lerFormulario();
       if (typeof r === 'string') { $('#f-erro').textContent = r; return; }
+      if (!r.length) { folha = null; render(); return; }
       fila.push(...r); salva(); folha = null; render(); avisa(r.length > 1 ? `${r.length} itens guardados` : 'Guardado'); enviar();
     }
     else if (a === 'feita') {

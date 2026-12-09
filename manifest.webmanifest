@@ -1,6 +1,6 @@
 {
-  "name": "Agenda do Estúdio",
-  "short_name": "Agenda",
+  "name": "Agenda e Notas",
+  "short_name": "Agenda e Notas",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",
